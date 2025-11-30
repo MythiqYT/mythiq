@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mythiq's Bloxd Downloads</title>
+  <meta name="description" content="Download Bloxd texture packs (tpacks) and schematics." />
+  <!-- Tailwind CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* small niceties */
+    .card-hover:hover { transform: translateY(-6px); box-shadow: 0 10px 20px rgba(0,0,0,0.08);} 
+    .truncate-2 { display: -webkit-box; -webkit-line-clamp:2; -webkit-box-orient: vertical; overflow: hidden; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased">
+  <header class="bg-gradient-to-r from-indigo-600 to-sky-500 text-white p-6">
+    <div class="max-w-6xl mx-auto flex items-center justify-between">
+      <div>
+        <h1 class="text-2xl font-extrabold">Mythiq's Bloxd Downloads</h1>
+        <p class="text-sm opacity-90">Tpacks & schematics — quick downloads for your server or map</p>
+      </div>
+      <div class="flex gap-3 items-center">
+        <input id="search" type="search" placeholder="Search packs or schematics..." class="px-3 py-2 rounded-md text-slate-800" />
+        <select id="filterType" class="px-3 py-2 rounded-md text-slate-800">
+          <option value="all">All</option>
+          <option value="tpack">Tpack</option>
+          <option value="schem">Schematic</option>
+        </select>
+        <button id="adminToggle" class="bg-white text-indigo-700 px-3 py-2 rounded-md">Admin</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto p-6">
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-6" id="itemsGrid">
+      <!-- items injected by JS -->
+    </section>
+
+    <div class="mt-8 flex justify-between items-center">
+      <small class="text-slate-500">Tip: click a card to preview details, then download.</small>
+      <div class="text-slate-500">Built with a single HTML file • Static/demo only</div>
+    </div>
+  </main>
+
+  <!-- Preview modal -->
+  <div id="modal" class="fixed inset-0 hidden items-center justify-center bg-black/50 p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl">
+      <div class="flex justify-between items-start">
+        <div>
+          <h3 id="modalTitle" class="text-xl font-bold"></h3>
+          <p id="modalType" class="text-sm text-slate-500"></p>
+        </div>
+        <div class="flex gap-2">
+          <a id="downloadBtn" class="inline-block bg-indigo-600 text-white px-4 py-2 rounded-md">Download</a>
+          <button id="closeModal" class="text-slate-500">Close</button>
+        </div>
+      </div>
+      <div class="mt-4 flex gap-4">
+        <img id="modalImage" src="" alt="preview" class="w-40 h-40 object-cover rounded-md border" />
+        <div>
+          <p id="modalDesc" class="text-slate-700"></p>
+          <ul class="mt-3 text-sm text-slate-600 space-y-1">
+            <li><strong>Filename:</strong> <span id="modalFile"></span></li>
+            <li><strong>Size:</strong> <span id="modalSize"></span></li>
+            <li><strong>Tags:</strong> <span id="modalTags"></span></li>
+            <li><strong>Uploaded:</strong> <span id="modalDate"></span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin panel (client-only demo) -->
+  <div id="adminPanel" class="fixed right-6 bottom-6 hidden bg-white rounded-xl shadow-xl p-4 w-96">
+    <h4 class="font-bold">Add new item (demo)</h4>
+    <form id="addForm" class="mt-3 space-y-3">
+      <input name="title" placeholder="Title" class="w-full px-3 py-2 border rounded" />
+      <select name="type" class="w-full px-3 py-2 border rounded">
+        <option value="tpack">Tpack</option>
+        <option value="schem">Schematic</option>
+      </select>
+      <input name="fileUrl" placeholder="Direct download URL (https://...)" class="w-full px-3 py-2 border rounded" />
+      <input name="preview" placeholder="Preview image URL" class="w-full px-3 py-2 border rounded" />
+      <input name="size" placeholder="Size (e.g. 3.2 MB)" class="w-full px-3 py-2 border rounded" />
+      <input name="tags" placeholder="Tags (comma separated)" class="w-full px-3 py-2 border rounded" />
+      <textarea name="desc" rows="3" placeholder="Short description" class="w-full px-3 py-2 border rounded"></textarea>
+      <div class="flex gap-2">
+        <button class="bg-indigo-600 text-white px-3 py-2 rounded" type="submit">Add</button>
+        <button id="exportBtn" type="button" class="px-3 py-2 border rounded">Export JSON</button>
+        <button id="closeAdmin" type="button" class="px-3 py-2 border rounded">Close</button>
+      </div>
+    </form>
+    <p class="mt-2 text-xs text-slate-500">This admin panel only saves entries in your browser (localStorage). To support real uploads/downloads you need server-side code (I can provide Node/Express or Firebase setup).</p>
+  </div>
+
+  <script>
+    // Demo dataset — replace with real links
+    const DEFAULT_ITEMS = [
+      {
+        id: 't1',
+        title: 'Neon Void Tpack',
+        type: 'tpack',
+        fileUrl: 'https://example.com/void-tpack.zip',
+        preview: 'https://images.unsplash.com/photo-1549887534-5f1f6f3c9ef9?w=800&q=60',
+        size: '4.1 MB',
+        tags: ['neon','dark'],
+        desc: 'Dark neon themed textures for Bloxd.',
+        date: '2025-08-01'
+      },
+      {
+        id: 's1',
+        title: 'Castle Schematic',
+        type: 'schem',
+        fileUrl: 'https://example.com/castle.schem',
+        preview: 'https://images.unsplash.com/photo-1505691723518-36a8f4b8d1c6?w=800&q=60',
+        size: '12.4 KB',
+        tags: ['building','medieval'],
+        desc: 'A small castle perfect for spawn areas.',
+        date: '2025-09-05'
+      }
+    ];
+
+    // state and DOM refs
+    const storageKey = 'bloxd_items_v1';
+    const itemsGrid = document.getElementById('itemsGrid');
+    const searchInput = document.getElementById('search');
+    const filterType = document.getElementById('filterType');
+    const adminToggle = document.getElementById('adminToggle');
+    const adminPanel = document.getElementById('adminPanel');
+
+    // modal refs
+    const modal = document.getElementById('modal');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalType = document.getElementById('modalType');
+    const modalImage = document.getElementById('modalImage');
+    const modalDesc = document.getElementById('modalDesc');
+    const modalFile = document.getElementById('modalFile');
+    const modalSize = document.getElementById('modalSize');
+    const modalTags = document.getElementById('modalTags');
+    const modalDate = document.getElementById('modalDate');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const closeModal = document.getElementById('closeModal');
+
+    // admin form
+    const addForm = document.getElementById('addForm');
+    const exportBtn = document.getElementById('exportBtn');
+    const closeAdmin = document.getElementById('closeAdmin');
+
+    function loadItems() {
+      const raw = localStorage.getItem(storageKey);
+      if (!raw) { localStorage.setItem(storageKey, JSON.stringify(DEFAULT_ITEMS)); return DEFAULT_ITEMS; }
+      try { return JSON.parse(raw); } catch(e){ localStorage.setItem(storageKey, JSON.stringify(DEFAULT_ITEMS)); return DEFAULT_ITEMS; }
+    }
+
+    function saveItems(items) { localStorage.setItem(storageKey, JSON.stringify(items)); }
+
+    function renderCards(items) {
+      itemsGrid.innerHTML = '';
+      if (items.length === 0) { itemsGrid.innerHTML = '<div class="col-span-full text-center text-slate-500">No packs found.</div>'; return; }
+      for (const it of items) {
+        const el = document.createElement('article');
+        el.className = 'bg-white rounded-2xl p-4 card-hover transition transform';
+        el.innerHTML = `
+          <div class="flex gap-3">
+            <img src="${it.preview}" alt="${it.title}" class="w-20 h-20 object-cover rounded-md border" />
+            <div class="flex-1">
+              <h3 class="font-bold">${it.title}</h3>
+              <p class="text-sm text-slate-600 truncate-2">${it.desc}</p>
+              <div class="mt-2 flex items-center justify-between text-xs text-slate-500">
+                <div>${it.type.toUpperCase()} • ${it.size}</div>
+                <div>${it.date}</div>
+              </div>
+            </div>
+          </div>
+        `;
+        el.addEventListener('click', ()=>openModal(it));
+        itemsGrid.appendChild(el);
+      }
+    }
+
+    function openModal(item) {
+      modalTitle.textContent = item.title;
+      modalType.textContent = item.type === 'tpack' ? 'Texture Pack' : 'Schematic';
+      modalImage.src = item.preview;
+      modalDesc.textContent = item.desc;
+      modalFile.textContent = item.fileUrl.split('/').pop();
+      modalSize.textContent = item.size || '—';
+      modalTags.textContent = (item.tags||[]).join(', ');
+      modalDate.textContent = item.date || 'Unknown';
+      downloadBtn.href = item.fileUrl;
+      downloadBtn.setAttribute('download', '');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeModalFn() { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+
+    // filtering
+    function applyFilters() {
+      const q = searchInput.value.trim().toLowerCase();
+      const type = filterType.value;
+      const items = loadItems();
+      const out = items.filter(it => {
+        if (type !== 'all' && it.type !== type) return false;
+        if (!q) return true;
+        return (it.title+ ' ' + it.desc + ' ' + (it.tags||[]).join(' ')).toLowerCase().includes(q);
+      });
+      renderCards(out);
+    }
+
+    // admin handlers
+    adminToggle.addEventListener('click', ()=>{ adminPanel.classList.toggle('hidden'); });
+    closeAdmin.addEventListener('click', ()=> adminPanel.classList.add('hidden'));
+    addForm.addEventListener('submit', (e)=>{
+      e.preventDefault();
+      const fd = new FormData(addForm);
+      const item = {
+        id: 'i'+Date.now(),
+        title: fd.get('title') || 'Untitled',
+        type: fd.get('type') || 'tpack',
+        fileUrl: fd.get('fileUrl') || '#',
+        preview: fd.get('preview') || 'https://via.placeholder.com/400x300?text=Preview',
+        size: fd.get('size') || '—',
+        tags: (fd.get('tags')||'').split(',').map(s=>s.trim()).filter(Boolean),
+        desc: fd.get('desc') || '',
+        date: new Date().toISOString().slice(0,10)
+      };
+      const items = loadItems();
+      items.unshift(item);
+      saveItems(items);
+      applyFilters();
+      addForm.reset();
+      alert('Added locally. To make it public, upload the JSON and host files on a server.');
+    });
+
+    exportBtn.addEventListener('click', ()=>{
+      const items = loadItems();
+      const blob = new Blob([JSON.stringify(items, null, 2)], {type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'bloxd_items.json'; a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // events
+    searchInput.addEventListener('input', applyFilters);
+    filterType.addEventListener('change', applyFilters);
+    closeModal.addEventListener('click', closeModalFn);
+    modal.addEventListener('click', (e)=>{ if (e.target === modal) closeModalFn(); });
+
+    // init
+    document.addEventListener('DOMContentLoaded', ()=>{
+      // ensure default dataset exists
+      loadItems();
+      applyFilters();
+    });
+  </script>
+</body>
+</html>
